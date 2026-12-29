@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thesen-Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dfe5e1;--card:#fff;--ink:#17262b;--muted:#566a70;--line:#a9bab8;--acc:#1f5c63;--on:#fff;--red:#c2504a;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#142024;--card:#1d2d32;--ink:#e6eeec;--muted:#9db1b3;--line:#3d545a;--acc:#86c4c4;--on:#10201f;--red:#e0827a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;padding:24px 16px}
+main{max-width:1040px;margin:auto;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:28px;align-items:start}
+h1{grid-column:1/-1;margin:0;font-size:2rem}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+label{display:block;font-weight:600;margin:14px 0 4px;padding:0}
+select,input[type=text]{width:100%;padding:9px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:3px}
+button{font:inherit;padding:8px 14px;margin:10px 6px 0 0;border:1px solid var(--acc);background:transparent;color:var(--acc);border-radius:3px;cursor:pointer}
+button.main{background:var(--acc);color:var(--on)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.zettel{background:var(--card);padding:20px 26px;box-shadow:5px 5px 0 var(--line)}
+.zettel h2{font-size:1rem;margin:0 0 6px;padding-bottom:6px;border-bottom:2px solid var(--red)}
+.zettel h2:not(:first-child){margin-top:22px}
+#these{font-size:1.3rem;margin:8px 0}
+#antwort{white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>Wissenschaftlicher Thesen-Generator</h1>
+<form id="f">
+  <label for="ph">Perspektive</label>
+  <select id="ph"></select>
+  <label for="persp">Autor</label>
+  <select id="persp"></select>
+  <label for="ges">Gesellschaft</label>
+  <select id="ges"></select>
+  <label for="kiwahl">KI</label>
+  <select id="kiwahl">
+    <option value="">Claude Sonnet 4.6 (Antwort direkt hier)</option>
+    <option value="https://chatgpt.com">ChatGPT (Prompt einfügen)</option>
+    <option value="https://gemini.google.com">Gemini (Prompt einfügen)</option>
+    <option value="https://chat.mistral.ai">Le Chat von Mistral (Prompt einfügen)</option>
+    <option value="https://www.perplexity.ai">Perplexity (Prompt einfügen)</option>
+  </select>
+  <button type="button" id="zufall">Zufällige Kombination</button>
+</form>
+<section class="zettel" aria-live="polite">
+  <h2>These</h2><p id="these"></p>
+  <h2>Forschungsfrage</h2><p id="frage"></p>
+  <h2>Leitfragen</h2><ul id="leit"></ul>
+  <h2>Theoriebezug</h2><p id="theorie"></p>
+  <button class="main" id="ki">Von KI beantworten lassen</button>
+  <button id="kopT">These kopieren</button>
+  <button id="kopP">KI-Prompt kopieren</button>
+  <p id="status" role="status"></p>
+  <div id="antwort"></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+// {p} = Gegenstand, {k} = Kontext
+const P=[
+["Bröckling","Ulrich Bröckling: unternehmerisches Selbst, Subjektivierung, Gouvernementalität",
+"{k} wird das Thema {p} im Horizont des unternehmerischen Selbst zu einer Anforderung an die Subjekte, sich selbst zu optimieren und im Wettbewerb zu behaupten.",
+"Welche Subjektivierungsweisen bringt das Thema {p} {k} hervor?",
+["Welche Sozial- und Selbsttechnologien wirken?","Wo scheitern oder entziehen sich die Subjekte?"]],
+["Sauer","Birgit Sauer: feministische Staatstheorie, Geschlecht, Affekte und Politik",
+"{k} wird das Thema {p} durch staatliche und affektive Geschlechterordnungen reguliert, die politische Teilhabe ungleich verteilen.",
+"Wie prägen Staat, Geschlecht und Affekte den Umgang mit dem Thema {p} {k}?",
+["Welche Interessen werden institutionell vertreten?","Welche Gefühle werden politisch mobilisiert?"]],
+["Luhmann","Niklas Luhmann: funktionale Differenzierung, Kommunikation, Beobachtung zweiter Ordnung",
+"{k} lässt sich das Thema {p} als Selbstbeschreibung verstehen, mit der die Gesellschaft Probleme ihrer eigenen Differenzierung bearbeitet.",
+"Welche Funktion erfüllt das Thema {p} {k} für die gesellschaftliche Kommunikation?",
+["Nach welchem Code wird beobachtet?","Welche Differenzierungsform liegt vor?"]],
+["Beer","Ursula Beer: Geschlecht, Struktur, Geschichte; gesellschaftliche Produktion und Reproduktion",
+"{k} ist das Thema {p} in ein Strukturgefüge von Produktion und Reproduktion eingelassen, das Geschlechterungleichheit systematisch mit hervorbringt.",
+"Wie ist das Thema {p} {k} mit dem Verhältnis von Produktion und Bevölkerungsreproduktion verknüpft?",
+["Welche rechtlichen und ökonomischen Strukturen wirken?","Wie haben sie sich historisch gewandelt?"]],
+["Aulenbacher","Brigitte Aulenbacher: Arbeit, Sorge, Rationalisierung und Kapitalismus",
+"{k} zeigt sich am Thema {p}, wie Rationalisierung und Vermarktlichung die Verteilung von Arbeit und Sorge entlang sozialer Ungleichheiten neu ordnen.",
+"Welche Bedeutung hat das Thema {p} {k} für die Organisation von Arbeit und Sorge?",
+["Wer leistet Sorgearbeit und unter welchen Bedingungen?","Was wird rationalisiert oder vermarktlicht?"]],
+["Butler","Judith Butler: Performativität, Anerkennung, Prekarität",
+"{k} wird das Thema {p} durch performativ wiederholte Normen hervorgebracht, die bestimmen, welche Subjekte Anerkennung finden.",
+"Welche Normen der Anerkennung werden im Thema {p} {k} wiederholt oder verschoben?",
+["Wessen Leben gilt als prekär?","Wo entstehen subversive Wiederholungen?"]],
+["Haraway","Donna Haraway: situiertes Wissen, Cyborg, Verflechtung von Natur und Technik",
+"{k} erweist sich das Thema {p} als situiertes Gefüge aus Menschen, Technik und Natur, das scheinbar feste Grenzen in Frage stellt.",
+"Welche Grenzziehungen werden durch das Thema {p} {k} stabilisiert oder unterlaufen?",
+["Von welchem Standort aus wird Wissen erzeugt?","Welche Hybride entstehen?"]],
+["Weizenbaum","Joseph Weizenbaum: Computerkritik, instrumentelle Vernunft, Verantwortung",
+"{k} droht beim Thema {p} die instrumentelle Vernunft menschliches Urteilen durch berechenbare Verfahren zu ersetzen.",
+"Wo liegen beim Thema {p} {k} die Grenzen des Berechenbaren?",
+["Welche Entscheidungen werden an Verfahren oder Maschinen delegiert?","Wer trägt die Verantwortung?"]],
+["Calhoun","Craig Calhoun: Öffentlichkeit, Nationalismus, soziale Zugehörigkeit",
+"{k} wird am Thema {p} ausgehandelt, wer zur Öffentlichkeit und zur politischen Gemeinschaft gehört.",
+"Wie formt das Thema {p} {k} Öffentlichkeit und Zugehörigkeit?",
+["Welche Solidaritäten entstehen?","Wer bleibt von der Debatte ausgeschlossen?"]]
+];
+// [Auswahltext, Form im Satz]
+const G=[
+["Postmoderne, neoliberale Industriegesellschaft","in der postmodernen, neoliberalen Industriegesellschaft"],
+["Spätkapitalistische Industriegesellschaft","in der spätkapitalistischen Industriegesellschaft"],
+["Digitale Wissensgesellschaft","in der digitalen Wissensgesellschaft"],
+["Moderne Risikogesellschaft","in der modernen Risikogesellschaft"],
+["Neoliberaler Wohlfahrtsstaat","im neoliberalen Wohlfahrtsstaat"],
+["Mittelalterliche Ständegesellschaft","in der mittelalterlichen Ständegesellschaft"],
+["Höfische Gesellschaft des Absolutismus","in der höfischen Gesellschaft des Absolutismus"],
+["Metternichscher Spitzelstaat","im metternichschen Spitzelstaat"],
+["Antike Sklavenhaltergesellschaft","in der antiken Sklavenhaltergesellschaft"]
+];
+// [Auswahltext, Begriff im Satz]
+[["Dekonstruktivismus","Dekonstruktivismus"],["Ungleichheit","Ungleichheit"],["Kapitalismustheorien","Kapitalismus"],["Systemtheoretisch","gesellschaftliche Differenzierung"],["Gouvernementalität","Gouvernementalität"]].forEach(t=>$("ph").add(new Option(t[0],t[1])));
+P.forEach((p,i)=>$("persp").add(new Option(p[0],i)));
+G.forEach((g,i)=>$("ges").add(new Option(g[0],i)));
+let prompt_="";
+function neu(){
+  const p=P[$("persp").value], g=G[$("ges").value];
+  const kontext=g[1];
+  const gegenstand="„"+$("ph").value+"“";
+  const fuelle=(t)=>{const s=t.replace("{p}",()=>gegenstand).replace("{k}",()=>kontext);return s[0].toUpperCase()+s.slice(1)};
+  $("these").textContent=fuelle(p[2]);
+  $("frage").textContent=fuelle(p[3]);
+  $("leit").replaceChildren(...p[4].map(q=>Object.assign(document.createElement("li"),{textContent:q})));
+  $("theorie").textContent=p[1];
+  prompt_=`Beantworte die Forschungsfrage wissenschaftlich auf Deutsch, in höchstens 500 Wörtern.
+Perspektive: ${$("ph").options[$("ph").selectedIndex].text}
+Autor: ${p[0]} (${p[1]})
+These: ${$("these").textContent}
+Forschungsfrage: ${$("frage").textContent}
+Leitfragen: ${p[4].join(" ")}
+Gliederung: Begriffsklärung, Argumentation, Gegenargumente, Fazit zur These. Prüfe die These kritisch, erfinde keine Quellen und Zitate. Weise auf mögliche Anachronismen der Begriffe hin.`;
+  $("antwort").textContent=$("status").textContent="";
+}
+async function kopiere(text){
+  try{await navigator.clipboard.writeText(text);$("status").textContent="Kopiert."}
+  catch(e){$("antwort").textContent=text;$("status").textContent="Automatisches Kopieren nicht möglich. Bitte den Text unten markieren und kopieren."}
+}
+$("kopT").onclick=()=>kopiere($("these").textContent+"\n\nForschungsfrage: "+$("frage").textContent);
+$("kopP").onclick=()=>kopiere(prompt_);
+$("ki").onclick=async()=>{
+  const url=$("kiwahl").value;
+  if(url){
+    await kopiere(prompt_);
+    const a=Object.assign(document.createElement("a"),{href:url,target:"_blank",rel:"noopener",textContent:$("kiwahl").options[$("kiwahl").selectedIndex].text.split(" (")[0]+" öffnen"});
+    a.style.color="var(--acc)";
+    $("status").append(" ",a,", dann den Prompt dort einfügen.");
+    return;
+  }
+  const gefragt=prompt_;
+  $("ki").disabled=true;$("status").textContent="Die KI schreibt …";$("antwort").textContent="";
+  try{
+    const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:1000,messages:[{role:"user",content:gefragt}]})});
+    if(!r.ok)throw new Error(r.status);
+    const d=await r.json();
+    if(gefragt===prompt_){
+      $("antwort").textContent=d.content.filter(c=>c.type==="text").map(c=>c.text).join("\n");
+      $("status").textContent=d.stop_reason==="max_tokens"?"Die Antwort wurde wegen der Längenbegrenzung abgeschnitten.":"KI-Antwort (Angaben bitte an Fachliteratur prüfen):";
+    }
+  }catch(e){$("status").textContent="Die KI ist von hier aus nicht erreichbar. Nutze „KI-Prompt kopieren“ und füge den Text in einen KI-Chat ein."}
+  $("ki").disabled=false;
+};
+$("f").oninput=neu;
+$("f").onsubmit=e=>e.preventDefault();
+$("zufall").onclick=()=>{
+  const r=n=>Math.floor(Math.random()*n);
+  $("persp").value=r(P.length);$("ges").value=r(G.length);
+  $("ph").selectedIndex=r($("ph").length);
+  neu();
+};
+neu();
+</script>
+</body>
+</html>
