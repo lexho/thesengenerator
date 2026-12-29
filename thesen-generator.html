@@ -50,6 +50,7 @@ button.main{background:var(--acc);color:var(--on)}
   <h2>Forschungsfrage</h2><p id="frage"></p>
   <h2>Leitfragen</h2><ul id="leit"></ul>
   <h2>Theoriebezug</h2><p id="theorie"></p>
+  <button id="fein">These von KI verfeinern</button>
   <button class="main" id="ki">Von KI beantworten lassen</button>
   <button id="kopT">These kopieren</button>
   <button id="kopP">KI-Prompt kopieren</button>
@@ -162,7 +163,32 @@ $("ki").onclick=async()=>{
   }catch(e){$("status").textContent="Die KI ist von hier aus nicht erreichbar. Nutze „KI-Prompt kopieren“ und füge den Text in einen KI-Chat ein."}
   $("ki").disabled=false;
 };
-$("f").oninput=neu;
+// Ein Wechsel der KI soll die verfeinerte These nicht verwerfen
+$("f").oninput=e=>{if(e?.target?.id!=="kiwahl")neu()};
+$("fein").onclick=async()=>{
+  const gefragt=prompt_, these=$("these").textContent, frage=$("frage").textContent;
+  const auftrag=`Formuliere die folgende These zu einer präzisen, argumentierbaren wissenschaftlichen These auf Deutsch um. Beziehe die Begriffe des Autors auf Perspektive und Gesellschaft, benenne eine Spannung oder einen Anachronismus, erfinde keine Quellen. Passe die Forschungsfrage an.
+Antworte nur mit JSON: {"these":"…","frage":"…"}
+${gefragt.split("\n").slice(1,5).join("\n")}`;
+  if($("kiwahl").value){await kopiere(auftrag);$("status").textContent+=" Füge den Auftrag bei der gewählten KI ein.";return}
+  $("fein").disabled=true;$("status").textContent="Die KI verfeinert …";
+  try{
+    const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:1000,messages:[{role:"user",content:auftrag}]})});
+    if(!r.ok)throw new Error(r.status);
+    const d=await r.json();
+    const t=d.content.map(c=>c.text||"").join("");
+    const j=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
+    if(typeof j.these!=="string"||typeof j.frage!=="string")throw new Error("Format");
+    if(gefragt===prompt_){
+      $("these").textContent=j.these;$("frage").textContent=j.frage;
+      prompt_=gefragt.replace(these,()=>j.these).replace(frage,()=>j.frage);
+      $("antwort").textContent="";
+      $("status").textContent="Von der KI verfeinert. Eine neue Auswahl stellt die Schablone wieder her.";
+    }
+  }catch(e){$("status").textContent="Verfeinern hat nicht geklappt. Versuche es erneut oder wähle eine externe KI und füge den Auftrag dort ein."}
+  $("fein").disabled=false;
+};
 $("f").onsubmit=e=>e.preventDefault();
 $("zufall").onclick=()=>{
   const r=n=>Math.floor(Math.random()*n);
